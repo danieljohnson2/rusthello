@@ -1,8 +1,4 @@
-use cursive::theme::*;
-use cursive::view::*;
-use cursive::views::*;
-use cursive::*;
-use cursive_aligned_view::Alignable;
+use macroquad::prelude::*;
 
 mod game;
 mod iterext;
@@ -11,34 +7,52 @@ mod ui;
 use crate::game::*;
 use crate::ui::*;
 
-fn main() {
-    let mut siv = Cursive::default();
-    siv.set_fps(60);
+const BACKGROUND: Color = Color::new(0.08, 0.12, 0.3, 1.0);
+const MARGIN: f32 = 24.0;
+const SCOREBOARD_WIDTH: f32 = 220.0;
 
+fn window_conf() -> Conf {
+    Conf {
+        window_title: "Rusthello".to_owned(),
+        window_width: 900,
+        window_height: 640,
+        ..Default::default()
+    }
+}
+
+#[macroquad::main(window_conf)]
+async fn main() {
     let board = Board::new(8, 8);
     let game = Game::new(board).into_ref();
-    let boardview = BoardView::new(game.clone());
+    let mut boardview = BoardView::new(game.clone());
+    let scoreboard = ScoreboardView::new(game);
 
-    let scoreboard = ShadowView::new(Layer::with_color(
-        Panel::new(ScoreboardView::new(game).fixed_size((18, 3))),
-        ColorStyle::back(Color::Dark(BaseColor::White)),
-    ))
-    .align_center();
+    loop {
+        if is_key_pressed(KeyCode::Q) || is_key_pressed(KeyCode::Escape) {
+            break;
+        }
 
-    siv.add_fullscreen_layer(Layer::with_color(
-        LinearLayout::vertical().child(
-            LinearLayout::horizontal()
-                .child(boardview)
-                .child(scoreboard),
-        ),
-        ColorStyle::back(Color::Dark(BaseColor::Blue)),
-    ));
-    // Draw on stdout instead of /dev/tty, so the game also works when the
-    // debugger launches it (a terminal, but not a controlling terminal).
-    siv.try_run_with(|| -> std::io::Result<Box<dyn cursive::backend::Backend>> {
-        use std::os::fd::AsFd;
-        let stdout = std::io::stdout().as_fd().try_clone_to_owned()?;
-        cursive::backends::crossterm::Backend::init_with_stdout_file(stdout.into())
-    })
-    .expect("failed to start the terminal UI");
+        // The board takes whatever space the scoreboard leaves, so the
+        // window can be resized freely.
+        let board_area = Rect::new(
+            MARGIN,
+            MARGIN,
+            screen_width() - SCOREBOARD_WIDTH - MARGIN * 3.0,
+            screen_height() - MARGIN * 2.0,
+        );
+        let score_area = Rect::new(
+            board_area.right() + MARGIN,
+            MARGIN,
+            SCOREBOARD_WIDTH,
+            board_area.h,
+        );
+
+        boardview.update(board_area);
+
+        clear_background(BACKGROUND);
+        boardview.draw(board_area);
+        scoreboard.draw(score_area);
+
+        next_frame().await
+    }
 }

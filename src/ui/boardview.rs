@@ -1,7 +1,10 @@
 use crate::game::*;
-use cursive::event::*;
-use cursive::theme::*;
-use cursive::*;
+use macroquad::prelude::*;
+
+const FELT: Color = Color::new(0.12, 0.43, 0.24, 1.0);
+const GRID: Color = Color::new(0.05, 0.22, 0.11, 1.0);
+const VALID: Color = Color::new(1.0, 1.0, 1.0, 0.9);
+const INVALID: Color = Color::new(0.9, 0.2, 0.2, 0.9);
 
 /// A view to display the board's cells; it also
 /// tracks the cursor used by the player to make moves.
@@ -12,41 +15,99 @@ pub struct BoardView {
 
 impl BoardView {
     pub fn new(game: GameRef) -> BoardView {
-        let cursor = game.lock().unwrap().to_board().get_board_center();
+        let cursor = game.borrow().to_board().get_board_center();
         BoardView { game, cursor }
     }
 
-    fn get_bg_char(board: &Board, xy: Vec2) -> &'static str {
-        const LEFT: usize = 0b0001;
-        const UP: usize = 0b0010;
-        const RIGHT: usize = 0b0100;
-        const DOWN: usize = 0b1000;
+    /// Advances the game, lets the AI move when it is white's turn, and
+    /// handles keyboard and mouse input. `area` is where the board is drawn,
+    /// which is needed to work out which cell the mouse is over.
+    pub fn update(&mut self, area: Rect) {
+        {
+            let mut game = self.game.borrow_mut();
+            if game.check_move() == Cell::White {
+                let mv = game.get_ai_movement();
+                game.begin_movement(mv);
+            }
+        }
 
-        let mut idx = 0;
-        idx |= (LEFT | RIGHT) * (!xy.y & 1);
-        idx |= (UP | DOWN) * (!xy.x & 1);
-        idx = clear_if(idx, LEFT, xy.x == 0);
-        idx = clear_if(idx, UP, xy.y == 0);
-        idx = clear_if(idx, RIGHT, xy.x == board.get_width() * 2);
-        idx = clear_if(idx, DOWN, xy.y == board.get_height() * 2);
+        if is_key_pressed(KeyCode::Up) {
+            self.move_cursor(0, -1);
+        }
+        if is_key_pressed(KeyCode::Down) {
+            self.move_cursor(0, 1);
+        }
+        if is_key_pressed(KeyCode::Left) {
+            self.move_cursor(-1, 0);
+        }
+        if is_key_pressed(KeyCode::Right) {
+            self.move_cursor(1, 0);
+        }
+        if is_key_pressed(KeyCode::Space) || is_key_pressed(KeyCode::Enter) {
+            self.make_move();
+        }
 
-        const BOX_CHARS: [&str; 16] = [
-            " ", "╴", "╷", "┘", "╶", "─", "└", "┴", "╵", "┐", "│", "┤", "┌", "┬", "├", "┼",
-        ];
-
-        return BOX_CHARS[idx];
-
-        fn clear_if(bits: usize, mask: usize, flag: bool) -> usize {
-            if flag {
-                bits & !mask
-            } else {
-                bits
+        // The mouse only takes over the cursor when it moves, so it doesn't
+        // fight with the arrow keys while it sits still over the board.
+        let hovered = self.loc_at(area, mouse_position().into());
+        if let Some(loc) = hovered {
+            if mouse_delta_position() != Vec2::ZERO {
+                self.cursor = loc;
+            }
+            if is_mouse_button_pressed(MouseButton::Left) {
+                self.cursor = loc;
+                self.make_move();
             }
         }
     }
 
+    pub fn draw(&self, area: Rect) {
+        let game = self.game.borrow();
+        let board = game.to_board();
+        let square = Self::board_square(board, area);
+        let cell_size = square.w / board.get_width() as f32;
+
+        draw_rectangle(square.x, square.y, square.w, square.h, FELT);
+
+        for x in 0..=board.get_width() {
+            let px = square.x + x as f32 * cell_size;
+            draw_line(px, square.y, px, square.y + square.h, 2.0, GRID);
+        }
+        for y in 0..=board.get_height() {
+            let py = square.y + y as f32 * cell_size;
+            draw_line(square.x, py, square.x + square.w, py, 2.0, GRID);
+        }
+
+        for loc in board.locations() {
+            let r = Self::cell_rect(board, area, loc);
+            let center = r.center();
+            let radius = r.w * 0.4;
+            match board[loc] {
+                Cell::Black => {
+                    draw_circle(center.x, center.y, radius, BLACK);
+                }
+                Cell::White => {
+                    draw_circle(center.x, center.y, radius, WHITE);
+                    draw_circle_lines(center.x, center.y, radius, 1.5, GRAY);
+                }
+                Cell::Empty => {}
+            }
+        }
+
+        if !board.is_game_over() {
+            let candidate_move = Movement::new(board, self.cursor, Cell::Black);
+            let color = if candidate_move.is_valid() {
+                VALID
+            } else {
+                INVALID
+            };
+            let r = Self::cell_rect(board, area, self.cursor);
+            draw_rectangle_lines(r.x + 2.0, r.y + 2.0, r.w - 4.0, r.h - 4.0, 4.0, color);
+        }
+    }
+
     fn move_cursor(&mut self, dx: isize, dy: isize) -> bool {
-        let game = self.game.lock().unwrap();
+        let game = self.game.borrow();
         let board = game.to_board();
         if let Some(l) = board.offset_within(self.cursor, dx, dy) {
             self.cursor = l;
@@ -56,88 +117,56 @@ impl BoardView {
         }
     }
 
-    fn render(&self, printer: &Printer) {
-        let game = self.game.lock().unwrap();
+    fn make_move(&mut self) {
+        let mut game = self.game.borrow_mut();
+        if game.check_move() == Cell::Black {
+            let mv = game.get_player_movement(self.cursor);
+            game.begin_immediate_movement(mv);
+        }
+    }
+
+    /// The largest square that fits in `area`, centered in it; the board
+    /// is drawn there.
+    fn board_square(board: &Board, area: Rect) -> Rect {
+        let cells = board.get_width().max(board.get_height()) as f32;
+        let cell_size = (area.w.min(area.h) / cells).floor();
+        let w = cell_size * board.get_width() as f32;
+        let h = cell_size * board.get_height() as f32;
+        Rect::new(
+            area.x + ((area.w - w) / 2.0).floor(),
+            area.y + ((area.h - h) / 2.0).floor(),
+            w,
+            h,
+        )
+    }
+
+    /// The screen rectangle of one cell.
+    fn cell_rect(board: &Board, area: Rect, loc: Loc) -> Rect {
+        let square = Self::board_square(board, area);
+        let cell_size = square.w / board.get_width() as f32;
+        Rect::new(
+            square.x + loc.x as f32 * cell_size,
+            square.y + loc.y as f32 * cell_size,
+            cell_size,
+            cell_size,
+        )
+    }
+
+    /// The cell under a screen position, if there is one.
+    fn loc_at(&self, area: Rect, pos: Vec2) -> Option<Loc> {
+        let game = self.game.borrow();
         let board = game.to_board();
-        let height = board.get_height();
-        let width = board.get_width();
-        let cursor = self.cursor;
-
-        for y in 0..=height * 2 {
-            for x in 0..=width * 2 {
-                let xy = Vec2::new(x, y);
-                printer.print(xy, Self::get_bg_char(board, xy));
-            }
+        let square = Self::board_square(board, area);
+        if !square.contains(pos) {
+            return None;
         }
-
-        if !board.is_game_over() {
-            printer.print_box((cursor.x * 2, cursor.y * 2), (3, 3), false);
-        }
-
-        for loc in board.locations() {
-            let cell = board[loc];
-            let xy = XY::new(loc.x * 2 + 1, loc.y * 2 + 1);
-
-            if loc == cursor && !board.is_game_over() {
-                let candidate_move = Movement::new(board, self.cursor, Cell::Black);
-                let hilight = if candidate_move.is_valid() {
-                    ColorStyle::back(Color::Light(BaseColor::White))
-                } else {
-                    ColorStyle::back(Color::Light(BaseColor::Red))
-                };
-
-                printer.with_color(hilight, |p| {
-                    p.print(xy, cell.to_str());
-                });
-            } else {
-                printer.print(xy, cell.to_str());
-            }
-        }
-    }
-}
-
-impl View for BoardView {
-    fn draw(&self, printer: &Printer) {
-        if let Ok(mut game) = self.game.try_lock() {
-            if game.check_move() == Cell::White {
-                let mv = game.get_ai_movement();
-                game.begin_movement(mv);
-            }
-        }
-        self.render(printer);
-    }
-
-    fn required_size(&mut self, _constraint: Vec2) -> Vec2 {
-        let game = self.game.lock().unwrap();
-        let board = game.to_board();
-        Vec2::new(board.get_width() * 2 + 1, board.get_height() * 2 + 1)
-    }
-
-    fn on_event(&mut self, event: Event) -> EventResult {
-        use EventResult::*;
-
-        return match event {
-            Event::Key(Key::Up) => move_cursor(self, 0, -1),
-            Event::Key(Key::Down) => move_cursor(self, 0, 1),
-            Event::Key(Key::Left) => move_cursor(self, -1, 0),
-            Event::Key(Key::Right) => move_cursor(self, 1, 0),
-            Event::Char(' ') => make_move(self),
-            Event::Char('q') => EventResult::with_cb(|s| s.quit()),
-            _ => Ignored,
-        };
-
-        fn move_cursor(me: &mut BoardView, dx: isize, dy: isize) -> EventResult {
-            me.move_cursor(dx, dy);
-            Ignored
-        }
-
-        fn make_move(me: &mut BoardView) -> EventResult {
-            let mut game = me.game.lock().unwrap();
-            if game.check_move() == Cell::Black {
-                let mv = game.get_player_movement(me.cursor);
-                game.begin_immediate_movement(mv);
-            }
-            Ignored
+        let cell_size = square.w / board.get_width() as f32;
+        let x = ((pos.x - square.x) / cell_size) as usize;
+        let y = ((pos.y - square.y) / cell_size) as usize;
+        if x < board.get_width() && y < board.get_height() {
+            Some(Loc::new(x, y))
+        } else {
+            None
         }
     }
 }
