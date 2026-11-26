@@ -1,0 +1,19 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            // The game draws on stdout, so it runs fine under the debugger as
+            // long as it gets a terminal: hence "integrated".
+            "type": "lldb",
+            "request": "launch",
+            "name": "Debug rusthello",
+            "cargo": {
+                "args": ["build", "--bin=rusthello", "--package=rusthello"],
+                "filter": { "name": "rusthello", "kind": "bin" }
+            },
+            "args": [],
+            "cwd": "${workspaceFolder}",
+            "terminal": "integrated"
+        }
+    ]
+}

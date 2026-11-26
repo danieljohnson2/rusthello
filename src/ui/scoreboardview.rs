@@ -16,7 +16,7 @@ impl ScoreboardView {
 
 impl View for ScoreboardView {
     fn draw(&self, printer: &Printer) {
-        let game = self.game.borrow();
+        let game = self.game.lock().unwrap();
         let board = game.to_board();
         let game_over = board.is_game_over();
         let black_score = board.count_cells(Cell::Black);

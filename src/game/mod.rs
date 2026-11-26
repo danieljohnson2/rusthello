@@ -1,5 +1,4 @@
-use std::cell::RefCell;
-use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 use std::time::*;
 
 mod board;
@@ -22,7 +21,7 @@ pub struct Game {
 
 /// A reference to a mutable board, allowing the board
 /// to be shared by multiple views.
-pub type GameRef = Rc<RefCell<Game>>;
+pub type GameRef = Arc<Mutex<Game>>;
 
 impl Game {
     pub fn new(board: Board) -> Game {
@@ -37,9 +36,9 @@ impl Game {
     }
 
     /// Creates a GameRef refering to this game,
-    /// which is copied into a RefCell.
+    /// which is moved into a Mutex.
     pub fn into_ref(self) -> GameRef {
-        GameRef::new(RefCell::new(self))
+        GameRef::new(Mutex::new(self))
     }
 
     /// Provides an immutable reference to the board.

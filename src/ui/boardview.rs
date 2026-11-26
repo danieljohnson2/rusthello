@@ -12,13 +12,11 @@ pub struct BoardView {
 
 impl BoardView {
     pub fn new(game: GameRef) -> BoardView {
-        let cursor = game.borrow().to_board().get_board_center();
+        let cursor = game.lock().unwrap().to_board().get_board_center();
         BoardView { game, cursor }
     }
 
-    fn get_bg_char(&self, xy: Vec2) -> &'static str {
-        let game = self.game.borrow();
-        let board = game.to_board();
+    fn get_bg_char(board: &Board, xy: Vec2) -> &'static str {
         const LEFT: usize = 0b0001;
         const UP: usize = 0b0010;
         const RIGHT: usize = 0b0100;
@@ -48,7 +46,7 @@ impl BoardView {
     }
 
     fn move_cursor(&mut self, dx: isize, dy: isize) -> bool {
-        let game = self.game.borrow();
+        let game = self.game.lock().unwrap();
         let board = game.to_board();
         if let Some(l) = board.offset_within(self.cursor, dx, dy) {
             self.cursor = l;
@@ -59,7 +57,7 @@ impl BoardView {
     }
 
     fn render(&self, printer: &Printer) {
-        let game = self.game.borrow();
+        let game = self.game.lock().unwrap();
         let board = game.to_board();
         let height = board.get_height();
         let width = board.get_width();
@@ -68,7 +66,7 @@ impl BoardView {
         for y in 0..=height * 2 {
             for x in 0..=width * 2 {
                 let xy = Vec2::new(x, y);
-                printer.print(xy, self.get_bg_char(xy));
+                printer.print(xy, Self::get_bg_char(board, xy));
             }
         }
 
@@ -100,7 +98,7 @@ impl BoardView {
 
 impl View for BoardView {
     fn draw(&self, printer: &Printer) {
-        if let Ok(mut game) = self.game.try_borrow_mut() {
+        if let Ok(mut game) = self.game.try_lock() {
             if game.check_move() == Cell::White {
                 let mv = game.get_ai_movement();
                 game.begin_movement(mv);
@@ -110,7 +108,7 @@ impl View for BoardView {
     }
 
     fn required_size(&mut self, _constraint: Vec2) -> Vec2 {
-        let game = self.game.borrow();
+        let game = self.game.lock().unwrap();
         let board = game.to_board();
         Vec2::new(board.get_width() * 2 + 1, board.get_height() * 2 + 1)
     }
@@ -134,7 +132,7 @@ impl View for BoardView {
         }
 
         fn make_move(me: &mut BoardView) -> EventResult {
-            let mut game = me.game.borrow_mut();
+            let mut game = me.game.lock().unwrap();
             if game.check_move() == Cell::Black {
                 let mv = game.get_player_movement(me.cursor);
                 game.begin_immediate_movement(mv);

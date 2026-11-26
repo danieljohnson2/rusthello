@@ -33,5 +33,12 @@ fn main() {
         ),
         ColorStyle::back(Color::Dark(BaseColor::Blue)),
     ));
-    siv.run();
+    // Draw on stdout instead of /dev/tty, so the game also works when the
+    // debugger launches it (a terminal, but not a controlling terminal).
+    siv.try_run_with(|| -> std::io::Result<Box<dyn cursive::backend::Backend>> {
+        use std::os::fd::AsFd;
+        let stdout = std::io::stdout().as_fd().try_clone_to_owned()?;
+        cursive::backends::crossterm::Backend::init_with_stdout_file(stdout.into())
+    })
+    .expect("failed to start the terminal UI");
 }
