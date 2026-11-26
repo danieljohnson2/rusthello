@@ -1,6 +1,4 @@
-use std::cell::RefCell;
 use std::collections::VecDeque;
-use std::rc::Rc;
 use std::time::*;
 
 mod board;
@@ -23,10 +21,6 @@ pub struct Game {
     next_move_time: Instant,
 }
 
-/// A reference to a mutable board, allowing the board
-/// to be shared by multiple views.
-pub type GameRef = Rc<RefCell<Game>>;
-
 impl Game {
     pub fn new(board: Board) -> Game {
         let start = Instant::now();
@@ -37,12 +31,6 @@ impl Game {
             pending: VecDeque::new(),
             next_move_time: start,
         }
-    }
-
-    /// Creates a GameRef refering to this game,
-    /// which is moved into a RefCell.
-    pub fn into_ref(self) -> GameRef {
-        GameRef::new(RefCell::new(self))
     }
 
     /// Provides an immutable reference to the board.

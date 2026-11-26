@@ -8,18 +8,14 @@ const INK: Color = Color::new(0.1, 0.1, 0.1, 1.0);
 
 /// A view to display the score, and when the game is over
 /// it declares the winner.
-pub struct ScoreboardView {
-    game: GameRef,
-}
+pub struct ScoreboardView {}
 
 impl ScoreboardView {
-    pub fn new(game: GameRef) -> ScoreboardView {
-        ScoreboardView { game }
+    pub fn new() -> ScoreboardView {
+        ScoreboardView {}
     }
 
-    pub fn draw(&self, area: Rect) {
-        let game = self.game.borrow();
-        let board = game.to_board();
+    pub fn draw(&self, board: &Board, area: Rect) {
         let game_over = board.is_game_over();
         let black_score = board.count_cells(Cell::Black);
         let white_score = board.count_cells(Cell::White);

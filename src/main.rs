@@ -23,9 +23,9 @@ fn window_conf() -> Conf {
 #[macroquad::main(window_conf)]
 async fn main() {
     let board = Board::new(8, 8);
-    let game = Game::new(board).into_ref();
-    let mut boardview = BoardView::new(game.clone());
-    let scoreboard = ScoreboardView::new(game);
+    let mut boardview = BoardView::new(&board);
+    let mut game = Game::new(board);
+    let scoreboard = ScoreboardView::new();
 
     loop {
         if is_key_pressed(KeyCode::Q) || is_key_pressed(KeyCode::Escape) {
@@ -47,11 +47,13 @@ async fn main() {
             board_area.h,
         );
 
-        boardview.update(board_area);
+        boardview.update(&mut game, board_area);
 
         clear_background(BACKGROUND);
-        boardview.draw(board_area);
-        scoreboard.draw(score_area);
+
+        let board = game.to_board();
+        boardview.draw(board, board_area);
+        scoreboard.draw(board, score_area);
 
         next_frame().await
     }
