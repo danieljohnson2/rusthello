@@ -1,4 +1,4 @@
-use std::cmp::*;
+use std::cmp::Reverse;
 use std::collections::*;
 use std::iter;
 use std::ops::*;
@@ -92,7 +92,7 @@ impl Board {
             .locations()
             .filter_map(|loc| Movement::new(self, loc, cell))
             .collect();
-        valid.sort_by(|left, right| left.get_score(self).cmp(&right.get_score(self)).reverse());
+        valid.sort_by_key(|m| Reverse(m.get_score(self)));
         valid
     }
 
@@ -173,21 +173,8 @@ impl Loc {
     /// it is in the indicated rage; if not it returns None. It can have an x
     /// co-ordinate from 0 to width-1, and y can go from 0 to height-1.
     pub fn offset_within(self, dx: isize, dy: isize, width: usize, height: usize) -> Option<Loc> {
-        if let Some(x) = add(self.x, dx)
-            && let Some(y) = add(self.y, dy)
-            && x < width
-            && y < height
-        {
-            return Some(Loc::new(x, y));
-        }
-        return None;
-
-        fn add(left: usize, right: isize) -> Option<usize> {
-            match right.cmp(&0) {
-                Ordering::Greater => left.checked_add(right as usize),
-                Ordering::Less => left.checked_sub((-right) as usize),
-                Ordering::Equal => Some(left),
-            }
-        }
+        let x = self.x.checked_add_signed(dx)?;
+        let y = self.y.checked_add_signed(dy)?;
+        (x < width && y < height).then_some(Loc::new(x, y))
     }
 }

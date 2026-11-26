@@ -68,7 +68,7 @@ impl Layout {
         let x = ((pos.x - square.x) / cell_size) as usize;
         let y = ((pos.y - square.y) / cell_size) as usize;
         // `contains` includes the far edges, which would give x == width.
-        (x < self.width && y < self.height).then(|| Loc::new(x, y))
+        (x < self.width && y < self.height).then_some(Loc::new(x, y))
     }
 }
 
