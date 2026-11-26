@@ -1,17 +1,18 @@
 use std::collections::VecDeque;
-use std::time::*;
+use std::time::{Duration, Instant};
 
 mod board;
 mod cell;
 mod movement;
 
-pub use board::*;
-pub use cell::*;
-pub use movement::*;
+pub use board::{Board, Loc};
+pub use cell::Cell;
+pub use movement::{CellChange, Movement};
 
 /// Game holds onto the board and all game state; it knows
 /// who gets the next move, and tracks on-going moves as they
 /// happen.
+#[derive(Debug)]
 pub struct Game {
     board: Board,
     next_move: Cell,
@@ -39,7 +40,7 @@ impl Game {
     }
 
     /// Provides an immutable reference to the board.
-    pub fn to_board(&self) -> &Board {
+    pub fn board(&self) -> &Board {
         &self.board
     }
 
@@ -48,7 +49,7 @@ impl Game {
     /// is the AI's turn.
     pub fn update(&mut self) {
         if self.check_move() == Some(Game::AI)
-            && let Some(mv) = self.get_ai_movement()
+            && let Some(mv) = self.ai_movement()
         {
             self.begin_movement(mv);
         }
@@ -58,7 +59,7 @@ impl Game {
     /// false if it is not the human's turn, or if `loc` is not a valid move.
     pub fn play_human_move(&mut self, loc: Loc) -> bool {
         if self.check_move() == Some(Game::HUMAN)
-            && let Some(mv) = self.get_player_movement(loc)
+            && let Some(mv) = self.player_movement(loc)
         {
             self.begin_immediate_movement(mv)
         } else {
@@ -98,13 +99,13 @@ impl Game {
 
     /// Constructs a movement for the current player at the location
     /// indicated. Returns None if that is not a valid move.
-    fn get_player_movement(&self, loc: Loc) -> Option<Movement> {
+    fn player_movement(&self, loc: Loc) -> Option<Movement> {
         Movement::new(&self.board, loc, self.next_move)
     }
 
     /// Picks the AI's preferred movement for the current player.
     /// Returns None if the current player has no valid moves.
-    fn get_ai_movement(&self) -> Option<Movement> {
+    fn ai_movement(&self) -> Option<Movement> {
         self.board
             .find_valid_moves(self.next_move)
             .into_iter()

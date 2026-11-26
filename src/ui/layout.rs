@@ -1,4 +1,4 @@
-use crate::game::*;
+use crate::game::{Board, Loc};
 use macroquad::prelude::*;
 
 /// Where the board appears on screen: the largest square that fits in
@@ -21,8 +21,8 @@ impl Layout {
     pub fn new(board: &Board, area: Rect) -> Layout {
         Layout {
             area,
-            width: board.get_width(),
-            height: board.get_height(),
+            width: board.width(),
+            height: board.height(),
         }
     }
 

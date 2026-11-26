@@ -1,6 +1,6 @@
-use crate::game::*;
+use crate::game::{Board, Cell};
 use macroquad::prelude::*;
-use std::cmp::*;
+use std::cmp::Ordering;
 
 const PANEL: Color = Color::new(0.85, 0.85, 0.82, 1.0);
 const SHADOW: Color = Color::new(0.0, 0.0, 0.0, 0.35);
@@ -8,6 +8,7 @@ const INK: Color = Color::new(0.1, 0.1, 0.1, 1.0);
 
 /// A view to display the score, and when the game is over
 /// it declares the winner.
+#[derive(Debug)]
 pub struct ScoreboardView {}
 
 impl ScoreboardView {

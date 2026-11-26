@@ -1,12 +1,13 @@
 use std::cmp::Reverse;
-use std::collections::*;
+use std::collections::HashMap;
 use std::iter;
-use std::ops::*;
+use std::ops::Index;
 
-use super::*;
+use super::{Cell, CellChange, Movement};
 
 /// Holds the state of play; the board is essentially a two dimensional
 /// array of cells, but also caches some values used for scoring.
+#[derive(Debug)]
 pub struct Board {
     width: usize,
     height: usize,
@@ -19,7 +20,7 @@ impl Board {
     /// Creates a new board with the usual pattern of initial
     /// cells- mostly empty.
     pub fn new(width: usize, height: usize) -> Board {
-        use Cell::*;
+        use Cell::{Black, White};
 
         let cells = vec![None; width * height];
 
@@ -31,7 +32,7 @@ impl Board {
             game_over: false,
         };
 
-        let center = Loc::new(width / 2, height / 2);
+        let center = board.center();
         *board.cell_at_mut(Loc::new(center.x, center.y)) = Some(White);
         *board.cell_at_mut(Loc::new(center.x - 1, center.y - 1)) = Some(White);
         *board.cell_at_mut(Loc::new(center.x, center.y - 1)) = Some(Black);
@@ -43,17 +44,17 @@ impl Board {
     }
 
     /// The width of the board.
-    pub fn get_width(&self) -> usize {
+    pub fn width(&self) -> usize {
         self.width
     }
 
     /// The height of the board.
-    pub fn get_height(&self) -> usize {
+    pub fn height(&self) -> usize {
         self.height
     }
 
     // The center location in the board
-    pub fn get_board_center(&self) -> Loc {
+    pub fn center(&self) -> Loc {
         Loc::new(self.width / 2, self.height / 2)
     }
 
@@ -65,8 +66,8 @@ impl Board {
 
     /// Returns an iterator over all the locations that are in the board.
     pub fn locations(&self) -> impl Iterator<Item = Loc> {
-        let width = self.get_width();
-        let height = self.get_height();
+        let width = self.width();
+        let height = self.height();
         (0..height).flat_map(move |y| (0..width).map(move |x| Loc::new(x, y)))
     }
 
@@ -92,26 +93,22 @@ impl Board {
             .locations()
             .filter_map(|loc| Movement::new(self, loc, cell))
             .collect();
-        valid.sort_by_key(|m| Reverse(m.get_score(self)));
+        valid.sort_by_key(|m| Reverse(m.score(self)));
         valid
     }
 
     /// Applies a cell change to the board and returns true if any
     /// changes were made. If so, it also updates the board info.
     pub fn apply_change(&mut self, change: CellChange) -> bool {
-        let mut changed = false;
-
         let cell = self.cell_at_mut(change.loc);
 
         if *cell != Some(change.cell) {
             *cell = Some(change.cell);
-            changed = true
-        }
-        if changed {
             self.update_board_info();
+            true
+        } else {
+            false
         }
-
-        changed
     }
 
     // Returns an iterator the gives the locations starting from 'start'
@@ -157,7 +154,7 @@ impl Index<Loc> for Board {
 }
 
 /// Represents a position on the board.
-#[derive(Copy, Clone, Eq, PartialEq)]
+#[derive(Copy, Clone, Eq, PartialEq, Debug)]
 pub struct Loc {
     pub x: usize,
     pub y: usize,

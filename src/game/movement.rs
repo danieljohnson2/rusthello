@@ -1,12 +1,12 @@
 use std::collections::VecDeque;
 
-use super::*;
-use crate::iterext::*;
+use super::{Board, Cell, Loc};
+use crate::iterext::IterExt;
 
 /// A valid move: the cell changes needed to execute it. The first change
 /// places the new piece; the rest are the pieces it flips. There is always
 /// at least one flip, since `Movement::new` refuses to build invalid moves.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Movement {
     flips: Vec<CellChange>,
 }
@@ -39,11 +39,11 @@ impl Movement {
 
     /// Returns a score for this move; moves with higher scores
     /// are preferred.
-    pub fn get_score(&self, board: &Board) -> usize {
-        let mut score = self.flips.len() + 100; // stay positive
+    pub fn score(&self, board: &Board) -> i32 {
+        let mut score = self.flips.len() as i32;
         let loc = self.flips[0].loc;
-        let x_edge = loc.x == 0 || loc.x == board.get_width() - 1;
-        let y_edge = loc.y == 0 || loc.y == board.get_height() - 1;
+        let x_edge = loc.x == 0 || loc.x == board.width() - 1;
+        let y_edge = loc.y == 0 || loc.y == board.height() - 1;
 
         if x_edge && y_edge {
             score += 100 // prefer corners
@@ -58,7 +58,7 @@ impl Movement {
     /// by placing 'cell' and 'start'. If the location indicated is not empty
     /// this returns an empty vector.
     fn find_flippable_around(board: &Board, start: Loc, cell: Cell) -> impl Iterator<Item = Loc> {
-        const OFFSETS: [(isize, isize); 8] = [
+        const OFFSETS: &[(isize, isize)] = &[
             (-1, -1),
             (-1, 0),
             (-1, 1),
@@ -69,9 +69,9 @@ impl Movement {
             (1, 1),
         ];
 
-        let offsets: &[(isize, isize)] = match board[start] {
-            Some(_) => &[(0isize, 0isize); 0],
-            None => &OFFSETS,
+        let offsets = match board[start] {
+            Some(_) => &[],
+            None => OFFSETS,
         };
 
         offsets.iter().flat_map(move |&(dx, dy)| {
@@ -108,7 +108,7 @@ impl Movement {
 
 /// This contains a cell to write into a location
 /// and the location to put it.
-#[derive(Copy, Clone, PartialEq, Eq)]
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub struct CellChange {
     pub cell: Cell,
     pub loc: Loc,

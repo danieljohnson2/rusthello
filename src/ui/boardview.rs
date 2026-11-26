@@ -1,5 +1,5 @@
 use super::Layout;
-use crate::game::*;
+use crate::game::{Board, Cell, Game, Loc, Movement};
 use macroquad::prelude::*;
 
 const FELT: Color = Color::new(0.12, 0.43, 0.24, 1.0);
@@ -17,13 +17,14 @@ const ARROWS: &[(KeyCode, isize, isize)] = &[
 
 /// A view to display the board's cells; it also
 /// tracks the cursor used by the player to make moves.
+#[derive(Debug)]
 pub struct BoardView {
     cursor: Loc,
 }
 
 impl BoardView {
     pub fn new(board: &Board) -> BoardView {
-        let cursor = board.get_board_center();
+        let cursor = board.center();
         BoardView { cursor }
     }
 
@@ -70,11 +71,11 @@ impl BoardView {
 
         draw_rectangle(square.x, square.y, square.w, square.h, FELT);
 
-        for x in 0..=board.get_width() {
+        for x in 0..=board.width() {
             let px = square.x + x as f32 * cell_size;
             draw_line(px, square.y, px, square.y + square.h, 2.0, GRID);
         }
-        for y in 0..=board.get_height() {
+        for y in 0..=board.height() {
             let py = square.y + y as f32 * cell_size;
             draw_line(square.x, py, square.x + square.w, py, 2.0, GRID);
         }

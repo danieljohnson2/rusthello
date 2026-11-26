@@ -4,8 +4,8 @@ mod game;
 mod iterext;
 mod ui;
 
-use crate::game::*;
-use crate::ui::*;
+use crate::game::{Board, Game};
+use crate::ui::{BoardView, ScoreboardView};
 
 const BACKGROUND: Color = Color::new(0.08, 0.12, 0.3, 1.0);
 const MARGIN: f32 = 24.0;
@@ -48,13 +48,13 @@ async fn main() {
         );
 
         game.update();
-        if let Some(loc) = boardview.update(game.to_board(), board_area) {
+        if let Some(loc) = boardview.update(game.board(), board_area) {
             game.play_human_move(loc);
         }
 
         clear_background(BACKGROUND);
 
-        let board = game.to_board();
+        let board = game.board();
         boardview.draw(board, board_area);
         scoreboard.draw(board, score_area);
 
