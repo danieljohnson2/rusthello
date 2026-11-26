@@ -122,8 +122,8 @@ impl Board {
     /// Returns a mutable borrow of the slot indicated by the location;
     /// if you modify it, call update_board_info() to update the statistics
     /// we keep. You can mutate many cells before the update, though.
-    fn cell_at_mut(&mut self, index: Loc) -> &mut Cell {
-        let idx = index.y * self.height + index.x;
+    fn cell_at_mut(&mut self, loc: Loc) -> &mut Cell {
+        let idx = loc.y * self.width + loc.x;
         &mut self.cells[idx]
     }
 
@@ -149,7 +149,7 @@ impl Index<Loc> for Board {
     type Output = Cell;
 
     fn index(&self, index: Loc) -> &Self::Output {
-        let idx = index.y * self.height + index.x;
+        let idx = index.y * self.width + index.x;
         &self.cells[idx]
     }
 }
