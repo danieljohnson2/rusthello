@@ -22,6 +22,11 @@ pub struct Game {
 }
 
 impl Game {
+    /// The colour the human plays.
+    pub const HUMAN: Cell = Cell::Black;
+    /// The colour the computer plays.
+    pub const AI: Cell = Cell::White;
+
     pub fn new(board: Board) -> Game {
         let start = Instant::now();
 
@@ -38,6 +43,29 @@ impl Game {
         &self.board
     }
 
+    /// Advances the game; call this once per frame. It plays out any
+    /// pending changes that are due, and starts the AI's move when it
+    /// is the AI's turn.
+    pub fn update(&mut self) {
+        if self.check_move() == Some(Game::AI)
+            && let Some(mv) = self.get_ai_movement()
+        {
+            self.begin_movement(mv);
+        }
+    }
+
+    /// Plays the human's move at `loc`. This does nothing and returns
+    /// false if it is not the human's turn, or if `loc` is not a valid move.
+    pub fn play_human_move(&mut self, loc: Loc) -> bool {
+        if self.check_move() == Some(Game::HUMAN)
+            && let Some(mv) = self.get_player_movement(loc)
+        {
+            self.begin_immediate_movement(mv)
+        } else {
+            false
+        }
+    }
+
     /// Checks the game state and returns the cell of the player
     /// whose move it now is. This will also apply pending changes, so it
     /// can change the game state. If any changes are still pending
@@ -45,7 +73,7 @@ impl Game {
     ///
     /// Pending changes run on a timer; this may do nothing (and return None)
     /// if there are pending changes that are not yet due.
-    pub fn check_move(&mut self) -> Option<Cell> {
+    fn check_move(&mut self) -> Option<Cell> {
         let now = Instant::now();
         while now >= self.next_move_time {
             let Some(change) = self.pending.pop_front() else {
@@ -70,13 +98,13 @@ impl Game {
 
     /// Constructs a movement for the current player at the location
     /// indicated. Returns None if that is not a valid move.
-    pub fn get_player_movement(&self, loc: Loc) -> Option<Movement> {
+    fn get_player_movement(&self, loc: Loc) -> Option<Movement> {
         Movement::new(&self.board, loc, self.next_move)
     }
 
     /// Picks the AI's preferred movement for the current player.
     /// Returns None if the current player has no valid moves.
-    pub fn get_ai_movement(&self) -> Option<Movement> {
+    fn get_ai_movement(&self) -> Option<Movement> {
         self.board
             .find_valid_moves(self.next_move)
             .into_iter()
@@ -88,7 +116,7 @@ impl Game {
     ///
     /// This returns false if another movement is still being played out;
     /// in this case no new movement is begun.
-    pub fn begin_movement(&mut self, mv: Movement) -> bool {
+    fn begin_movement(&mut self, mv: Movement) -> bool {
         if !self.pending.is_empty() {
             return false;
         }
@@ -98,7 +126,7 @@ impl Game {
 
     /// This plays a move, like begin_movement. This will also speed the move
     /// up slightly so the first flip will occur at once.
-    pub fn begin_immediate_movement(&mut self, mv: Movement) -> bool {
+    fn begin_immediate_movement(&mut self, mv: Movement) -> bool {
         if self.begin_movement(mv) {
             self.next_move_time = Instant::now();
             self.check_move();

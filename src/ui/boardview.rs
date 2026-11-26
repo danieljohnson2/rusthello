@@ -19,20 +19,13 @@ impl BoardView {
         BoardView { cursor }
     }
 
-    /// Advances the game, lets the AI move when it is white's turn, and
-    /// handles keyboard and mouse input. `area` is where the board is drawn,
-    /// which is needed to work out which cell the mouse is over.
-    pub fn update(&mut self, game: &mut Game, area: Rect) {
-        {
-            if game.check_move() == Some(Cell::White)
-                && let Some(mv) = game.get_ai_movement()
-            {
-                game.begin_movement(mv);
-            }
-        }
-
-        let board = game.to_board();
-
+    /// Handles keyboard and mouse input, moving the cursor. Returns the
+    /// location the player has asked to move to this frame, if any; it is
+    /// up to the game to decide whether that move is allowed.
+    ///
+    /// `area` is where the board is drawn, which is needed to work out
+    /// which cell the mouse is over.
+    pub fn update(&mut self, board: &Board, area: Rect) -> Option<Loc> {
         if is_key_pressed(KeyCode::Up) {
             self.move_cursor(0, -1, board);
         }
@@ -56,13 +49,14 @@ impl BoardView {
             }
             if is_mouse_button_pressed(MouseButton::Left) {
                 self.cursor = loc;
-                self.make_move(game);
-                return; // don't make two moves!
+                return Some(loc);
             }
         }
 
         if is_key_pressed(KeyCode::Space) || is_key_pressed(KeyCode::Enter) {
-            self.make_move(game);
+            Some(self.cursor)
+        } else {
+            None
         }
     }
 
@@ -99,7 +93,7 @@ impl BoardView {
         }
 
         if !board.is_game_over() {
-            let candidate_move = Movement::new(board, self.cursor, Cell::Black);
+            let candidate_move = Movement::new(board, self.cursor, Game::HUMAN);
             let color = match candidate_move.is_some() {
                 true => VALID,
                 false => INVALID,
@@ -115,14 +109,6 @@ impl BoardView {
             true
         } else {
             false
-        }
-    }
-
-    fn make_move(&mut self, game: &mut Game) {
-        if game.check_move() == Some(Cell::Black)
-            && let Some(mv) = game.get_player_movement(self.cursor)
-        {
-            game.begin_immediate_movement(mv);
         }
     }
 }

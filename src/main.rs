@@ -47,7 +47,10 @@ async fn main() {
             board_area.h,
         );
 
-        boardview.update(&mut game, board_area);
+        game.update();
+        if let Some(loc) = boardview.update(game.to_board(), board_area) {
+            game.play_human_move(loc);
+        }
 
         clear_background(BACKGROUND);
 
