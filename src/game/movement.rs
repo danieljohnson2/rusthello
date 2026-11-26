@@ -1,71 +1,57 @@
+use std::collections::VecDeque;
+
 use super::*;
 use crate::iterext::*;
 
-/// Contains a move, which is a vec of cell changes to be
-//  made to execute the move. The move may be invalid,
-/// if it contains no changes to make.
-#[derive(Clone, Default)]
+/// A valid move: the cell changes needed to execute it. The first change
+/// places the new piece; the rest are the pieces it flips. There is always
+/// at least one flip, since `Movement::new` refuses to build invalid moves.
+#[derive(Clone)]
 pub struct Movement {
     flips: Vec<CellChange>,
 }
 
 impl Movement {
-    /// Constructs a movement for a location on the board; the move may be
-    /// invalid, if the location is not empty or would flip no other cells.
-    pub fn new(board: &Board, loc: Loc, cell: Cell) -> Movement {
-        match board[loc] {
-            None => {
-                let mut flips: Vec<_> = Movement::find_flippable_around(board, loc, cell)
-                    .map(|loc| CellChange::new(cell, loc))
-                    .collect();
-                if !flips.is_empty() {
-                    flips.insert(0, CellChange::new(cell, loc))
-                }
-                Movement { flips }
-            }
-            Some(_) => Movement::default(),
+    /// Constructs a movement for a location on the board. Returns None if
+    /// the move is invalid: the location is not empty or would flip no
+    /// other cells.
+    pub fn new(board: &Board, loc: Loc, cell: Cell) -> Option<Movement> {
+        if board[loc].is_some() {
+            return None;
         }
+
+        let mut flips: Vec<_> = Movement::find_flippable_around(board, loc, cell)
+            .map(|loc| CellChange::new(cell, loc))
+            .collect();
+        if flips.is_empty() {
+            return None;
+        }
+
+        flips.insert(0, CellChange::new(cell, loc));
+        Some(Movement { flips })
     }
 
-    /// True if this is a valid, move false if not.
-    pub fn is_valid(&self) -> bool {
-        !self.flips.is_empty()
-    }
-
-    /// Plays a move; it flips the cells indicated by the move. If this move
-    /// is invalid, this method does nothing. It removes the flip that it
-    /// performs, so that the movement may become invalid.
-    ///
-    /// This returns true if it flips something, false if was invalid.
-    pub fn play_one(&mut self, board: &mut Board) -> bool {
-        if self.flips.is_empty() {
-            false
-        } else {
-            board.apply_change(self.flips[0]);
-            self.flips.remove(0);
-            true
-        }
+    /// Consumes the movement, giving back its changes in the order they
+    /// should be applied. This reuses the Vec's buffer rather than copying it.
+    pub fn into_changes(self) -> VecDeque<CellChange> {
+        VecDeque::from(self.flips)
     }
 
     /// Returns a score for this move; moves with higher scores
-    /// are preferred. This returns MIN for invalid moves.
+    /// are preferred.
     pub fn get_score(&self, board: &Board) -> usize {
-        if self.is_valid() {
-            let mut score = self.flips.len() + 100; // stay positive
-            let loc = self.flips[0].loc;
-            let x_edge = loc.x == 0 || loc.x == board.get_width() - 1;
-            let y_edge = loc.y == 0 || loc.y == board.get_height() - 1;
+        let mut score = self.flips.len() + 100; // stay positive
+        let loc = self.flips[0].loc;
+        let x_edge = loc.x == 0 || loc.x == board.get_width() - 1;
+        let y_edge = loc.y == 0 || loc.y == board.get_height() - 1;
 
-            if x_edge && y_edge {
-                score += 100 // prefer corners
-            } else if x_edge || y_edge {
-                score -= 100 // avoid edges
-            }
-
-            score
-        } else {
-            usize::MIN
+        if x_edge && y_edge {
+            score += 100 // prefer corners
+        } else if x_edge || y_edge {
+            score -= 100 // avoid edges
         }
+
+        score
     }
 
     /// Returns an iterator over all locations on the board that would be flipped

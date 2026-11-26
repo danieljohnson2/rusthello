@@ -1,4 +1,5 @@
 use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::rc::Rc;
 use std::time::*;
 
@@ -16,7 +17,9 @@ pub use movement::*;
 pub struct Game {
     board: Board,
     next_move: Cell,
-    ongoing_movement: Movement,
+    /// Changes from the current move that have yet to be applied;
+    /// empty when no move is being played out.
+    pending: VecDeque<CellChange>,
     next_move_time: Instant,
 }
 
@@ -31,7 +34,7 @@ impl Game {
         Game {
             board,
             next_move: Cell::Black,
-            ongoing_movement: Movement::default(),
+            pending: VecDeque::new(),
             next_move_time: start,
         }
     }
@@ -47,77 +50,62 @@ impl Game {
         &self.board
     }
 
-    /// Checks the game staet and returns the cell of the player
-    /// whose move it now is. This will also apply ongoing moves, so it
-    /// can change the game state. If there are any ongoing moves pending
-    /// when it returns, it returns Empty- nobody can move until outstanding
-    /// moves clear.
+    /// Checks the game state and returns the cell of the player
+    /// whose move it now is. This will also apply pending changes, so it
+    /// can change the game state. If any changes are still pending
+    /// when it returns, it returns None- nobody can move until they clear.
     ///
-    /// Outsanding moves run on a timer; this may do nothing (and return Empty)
-    /// if there are outstanding moves that are not yet due.
+    /// Pending changes run on a timer; this may do nothing (and return None)
+    /// if there are pending changes that are not yet due.
     pub fn check_move(&mut self) -> Option<Cell> {
-        if self.ongoing_movement.is_valid() {
-            let now = Instant::now();
-            while now >= self.next_move_time {
-                self.next_move_time += Duration::from_millis(100);
+        let now = Instant::now();
+        while now >= self.next_move_time {
+            let Some(change) = self.pending.pop_front() else {
+                break;
+            };
+            self.next_move_time += Duration::from_millis(100);
+            self.board.apply_change(change);
 
-                if !self.ongoing_movement.play_one(&mut self.board) {
-                    break;
-                }
-
-                if !self.ongoing_movement.is_valid() {
-                    let f = self.next_move.flipped();
-
-                    if !self.board.find_valid_moves(f).is_empty() {
-                        self.next_move = f;
-                    }
+            if self.pending.is_empty() {
+                // That was the last change; hand the turn over, unless
+                // the other player has no valid moves.
+                let f = self.next_move.flipped();
+                if !self.board.find_valid_moves(f).is_empty() {
+                    self.next_move = f;
                 }
             }
         }
 
-        if self.ongoing_movement.is_valid() {
-            None // while a movement it ongoing, it is nobody's turn
-        } else {
-            Some(self.next_move)
-        }
+        // While a move is being played out, it is nobody's turn.
+        self.pending.is_empty().then_some(self.next_move)
     }
 
-    /// Constructs a movement for a move at the location indicated. This
-    /// can result in an invalid move, if 'loc' is not a valid location
-    /// or it is not anyone's turn.
-    pub fn get_player_movement(&self, loc: Loc) -> Movement {
-        //if self.next_move != Cell::Empty {
+    /// Constructs a movement for the current player at the location
+    /// indicated. Returns None if that is not a valid move.
+    pub fn get_player_movement(&self, loc: Loc) -> Option<Movement> {
         Movement::new(&self.board, loc, self.next_move)
-        //} else {
-        //  Movement::default()
-        //}
     }
 
-    /// Constructs a movement for the current player. It may be an invalid
-    /// move if is not anyone's turn, or the current player has no valid moves.
-    pub fn get_ai_movement(&self) -> Movement {
-        //if self.next_move != Cell::Empty {
-        let valid = self.board.find_valid_moves(self.next_move);
-        valid.into_iter().next().unwrap_or_default()
-        //} else {
-        //Movement::default()
-        //}
+    /// Picks the AI's preferred movement for the current player.
+    /// Returns None if the current player has no valid moves.
+    pub fn get_ai_movement(&self) -> Option<Movement> {
+        self.board
+            .find_valid_moves(self.next_move)
+            .into_iter()
+            .next()
     }
 
     /// This plays a move. The move will play out over time, and
-    /// it will switch to a new player's turn only when complete.Duration
+    /// it will switch to a new player's turn only when complete.
     ///
-    /// This returns false if the movement is invalid, or if another
-    /// movement is ongoing. In this case no new movement is begun,
+    /// This returns false if another movement is still being played out;
+    /// in this case no new movement is begun.
     pub fn begin_movement(&mut self, mv: Movement) -> bool {
-        if self.ongoing_movement.is_valid() {
-            false
-        } else if mv.is_valid() {
-            self.ongoing_movement = mv;
-            true
-        } else {
-            false
+        if !self.pending.is_empty() {
+            return false;
         }
+        self.pending = mv.into_changes();
+        true
     }
 
     /// This plays a move, like begin_movement. This will also speed the move

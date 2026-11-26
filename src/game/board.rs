@@ -84,15 +84,16 @@ impl Board {
     /// They are ordered so the one with the most flips is first; the
     /// AI chooses this move.
     pub fn find_valid_moves(&self, cell: Cell) -> Vec<Movement> {
-        if !self.game_over {
-            let moves = self.locations().map(|loc| Movement::new(self, loc, cell));
-
-            let mut valid: Vec<_> = moves.filter(|m| m.is_valid()).collect();
-            valid.sort_by(|left, right| left.get_score(self).cmp(&right.get_score(self)).reverse());
-            valid
-        } else {
-            Vec::new()
+        if self.game_over {
+            return Vec::new();
         }
+
+        let mut valid: Vec<_> = self
+            .locations()
+            .filter_map(|loc| Movement::new(self, loc, cell))
+            .collect();
+        valid.sort_by(|left, right| left.get_score(self).cmp(&right.get_score(self)).reverse());
+        valid
     }
 
     /// Applies a cell change to the board and returns true if any

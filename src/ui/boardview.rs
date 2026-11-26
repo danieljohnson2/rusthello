@@ -25,8 +25,9 @@ impl BoardView {
     pub fn update(&mut self, area: Rect) {
         {
             let mut game = self.game.borrow_mut();
-            if game.check_move() == Some(Cell::White) {
-                let mv = game.get_ai_movement();
+            if game.check_move() == Some(Cell::White)
+                && let Some(mv) = game.get_ai_movement()
+            {
                 game.begin_movement(mv);
             }
         }
@@ -96,10 +97,9 @@ impl BoardView {
 
         if !board.is_game_over() {
             let candidate_move = Movement::new(board, self.cursor, Cell::Black);
-            let color = if candidate_move.is_valid() {
-                VALID
-            } else {
-                INVALID
+            let color = match candidate_move.is_some() {
+                true => VALID,
+                false => INVALID,
             };
             let r = Self::cell_rect(board, area, self.cursor);
             draw_rectangle_lines(r.x + 2.0, r.y + 2.0, r.w - 4.0, r.h - 4.0, 4.0, color);
@@ -119,8 +119,9 @@ impl BoardView {
 
     fn make_move(&mut self) {
         let mut game = self.game.borrow_mut();
-        if game.check_move() == Some(Cell::Black) {
-            let mv = game.get_player_movement(self.cursor);
+        if game.check_move() == Some(Cell::Black)
+            && let Some(mv) = game.get_player_movement(self.cursor)
+        {
             game.begin_immediate_movement(mv);
         }
     }
