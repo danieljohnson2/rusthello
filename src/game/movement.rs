@@ -57,11 +57,7 @@ impl Movement {
     /// Returns an iterator over all locations on the board that would be flipped
     /// by placing 'cell' and 'start'. If the location indicated is not empty
     /// this returns an empty vector.
-    fn find_flippable_around(
-        board: &Board,
-        start: Loc,
-        cell: Cell,
-    ) -> impl Iterator<Item = Loc> + '_ {
+    fn find_flippable_around(board: &Board, start: Loc, cell: Cell) -> impl Iterator<Item = Loc> {
         const OFFSETS: [(isize, isize); 8] = [
             (-1, -1),
             (-1, 0),

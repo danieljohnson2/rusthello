@@ -64,7 +64,7 @@ impl Board {
     }
 
     /// Returns an iterator over all the locations that are in the board.
-    pub fn locations(&self) -> impl Iterator<Item = Loc> + '_ {
+    pub fn locations(&self) -> impl Iterator<Item = Loc> {
         let width = self.get_width();
         let height = self.get_height();
         (0..height).flat_map(move |y| (0..width).map(move |x| Loc::new(x, y)))
@@ -116,7 +116,7 @@ impl Board {
 
     // Returns an iterator the gives the locations starting from 'start'
     // and incrementing by (dx, dy). The iterator ends when it runs off the board.
-    pub fn cells_from(&self, start: Loc, dx: isize, dy: isize) -> impl Iterator<Item = Loc> + '_ {
+    pub fn cells_from(&self, start: Loc, dx: isize, dy: isize) -> impl Iterator<Item = Loc> {
         iter::successors(Some(start), move |&l| self.offset_within(l, dx, dy))
     }
 
