@@ -7,6 +7,14 @@ const GRID: Color = Color::new(0.05, 0.22, 0.11, 1.0);
 const VALID: Color = Color::new(1.0, 1.0, 1.0, 0.9);
 const INVALID: Color = Color::new(0.9, 0.2, 0.2, 0.9);
 
+/// The keys that move the cursor, and the (dx, dy) each one moves it by.
+const ARROWS: &[(KeyCode, isize, isize)] = &[
+    (KeyCode::Up, 0, -1),
+    (KeyCode::Down, 0, 1),
+    (KeyCode::Left, -1, 0),
+    (KeyCode::Right, 1, 0),
+];
+
 /// A view to display the board's cells; it also
 /// tracks the cursor used by the player to make moves.
 pub struct BoardView {
@@ -26,17 +34,12 @@ impl BoardView {
     /// `area` is where the board is drawn, which is needed to work out
     /// which cell the mouse is over.
     pub fn update(&mut self, board: &Board, area: Rect) -> Option<Loc> {
-        if is_key_pressed(KeyCode::Up) {
-            self.move_cursor(0, -1, board);
-        }
-        if is_key_pressed(KeyCode::Down) {
-            self.move_cursor(0, 1, board);
-        }
-        if is_key_pressed(KeyCode::Left) {
-            self.move_cursor(-1, 0, board);
-        }
-        if is_key_pressed(KeyCode::Right) {
-            self.move_cursor(1, 0, board);
+        for &(key, dx, dy) in ARROWS {
+            if is_key_pressed(key)
+                && let Some(loc) = board.offset_within(self.cursor, dx, dy)
+            {
+                self.cursor = loc;
+            }
         }
 
         // The mouse only takes over the cursor when it moves, so it doesn't
@@ -100,15 +103,6 @@ impl BoardView {
             };
             let r = layout.cell_rect(self.cursor);
             draw_rectangle_lines(r.x + 2.0, r.y + 2.0, r.w - 4.0, r.h - 4.0, 4.0, color);
-        }
-    }
-
-    fn move_cursor(&mut self, dx: isize, dy: isize, board: &Board) -> bool {
-        if let Some(l) = board.offset_within(self.cursor, dx, dy) {
-            self.cursor = l;
-            true
-        } else {
-            false
         }
     }
 }
