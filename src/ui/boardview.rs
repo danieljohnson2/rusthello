@@ -25,7 +25,7 @@ impl BoardView {
     pub fn update(&mut self, area: Rect) {
         {
             let mut game = self.game.borrow_mut();
-            if game.check_move() == Cell::White {
+            if game.check_move() == Some(Cell::White) {
                 let mv = game.get_ai_movement();
                 game.begin_movement(mv);
             }
@@ -83,14 +83,14 @@ impl BoardView {
             let center = r.center();
             let radius = r.w * 0.4;
             match board[loc] {
-                Cell::Black => {
+                Some(Cell::Black) => {
                     draw_circle(center.x, center.y, radius, BLACK);
                 }
-                Cell::White => {
+                Some(Cell::White) => {
                     draw_circle(center.x, center.y, radius, WHITE);
                     draw_circle_lines(center.x, center.y, radius, 1.5, GRAY);
                 }
-                Cell::Empty => {}
+                None => {}
             }
         }
 
@@ -119,7 +119,7 @@ impl BoardView {
 
     fn make_move(&mut self) {
         let mut game = self.game.borrow_mut();
-        if game.check_move() == Cell::Black {
+        if game.check_move() == Some(Cell::Black) {
             let mv = game.get_player_movement(self.cursor);
             game.begin_immediate_movement(mv);
         }

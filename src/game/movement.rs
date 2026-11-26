@@ -13,16 +13,17 @@ impl Movement {
     /// Constructs a movement for a location on the board; the move may be
     /// invalid, if the location is not empty or would flip no other cells.
     pub fn new(board: &Board, loc: Loc, cell: Cell) -> Movement {
-        if board[loc] == Cell::Empty {
-            let mut flips: Vec<_> = Movement::find_flippable_around(board, loc, cell)
-                .map(|loc| CellChange::new(cell, loc))
-                .collect();
-            if !flips.is_empty() {
-                flips.insert(0, CellChange::new(cell, loc))
+        match board[loc] {
+            None => {
+                let mut flips: Vec<_> = Movement::find_flippable_around(board, loc, cell)
+                    .map(|loc| CellChange::new(cell, loc))
+                    .collect();
+                if !flips.is_empty() {
+                    flips.insert(0, CellChange::new(cell, loc))
+                }
+                Movement { flips }
             }
-            Movement { flips }
-        } else {
-            Movement::default()
+            Some(_) => Movement::default(),
         }
     }
 
@@ -86,10 +87,9 @@ impl Movement {
             (1, 1),
         ];
 
-        let offsets: &[(isize, isize)] = if board[start] != Cell::Empty {
-            &[(0isize, 0isize); 0]
-        } else {
-            &OFFSETS
+        let offsets: &[(isize, isize)] = match board[start] {
+            Some(_) => &[(0isize, 0isize); 0],
+            None => &OFFSETS,
         };
 
         offsets.iter().flat_map(move |&(dx, dy)| {
@@ -108,11 +108,13 @@ impl Movement {
         candidates: impl Iterator<Item = Loc>,
     ) -> Vec<Loc> {
         let mut buffer: Vec<Loc> = candidates
-            .take_while(|&c| board[c] != Cell::Empty)
-            .take_up_to(|&c| board[c] == cell)
+            .take_while(|&c| board[c].is_some())
+            .take_up_to(|&c| board[c] == Some(cell))
             .collect();
 
-        if buffer.last().map(|&l| board[l]) == Some(cell) {
+        if let Some(&last) = buffer.last()
+            && board[last] == Some(cell)
+        {
             buffer.pop();
         } else {
             buffer.clear();

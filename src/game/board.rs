@@ -10,7 +10,7 @@ use super::*;
 pub struct Board {
     width: usize,
     height: usize,
-    cells: Vec<Cell>,
+    cells: Vec<Option<Cell>>,
     cell_counts: HashMap<Cell, usize>,
     game_over: bool,
 }
@@ -21,7 +21,7 @@ impl Board {
     pub fn new(width: usize, height: usize) -> Board {
         use Cell::*;
 
-        let cells = vec![Empty; width * height];
+        let cells = vec![None; width * height];
 
         let mut board = Board {
             width,
@@ -32,10 +32,10 @@ impl Board {
         };
 
         let center = Loc::new(width / 2, height / 2);
-        *board.cell_at_mut(Loc::new(center.x, center.y)) = White;
-        *board.cell_at_mut(Loc::new(center.x - 1, center.y - 1)) = White;
-        *board.cell_at_mut(Loc::new(center.x, center.y - 1)) = Black;
-        *board.cell_at_mut(Loc::new(center.x - 1, center.y)) = Black;
+        *board.cell_at_mut(Loc::new(center.x, center.y)) = Some(White);
+        *board.cell_at_mut(Loc::new(center.x - 1, center.y - 1)) = Some(White);
+        *board.cell_at_mut(Loc::new(center.x, center.y - 1)) = Some(Black);
+        *board.cell_at_mut(Loc::new(center.x - 1, center.y)) = Some(Black);
 
         board.update_board_info();
 
@@ -102,8 +102,8 @@ impl Board {
 
         let cell = self.cell_at_mut(change.loc);
 
-        if *cell != change.cell {
-            *cell = change.cell;
+        if *cell != Some(change.cell) {
+            *cell = Some(change.cell);
             changed = true
         }
         if changed {
@@ -122,7 +122,7 @@ impl Board {
     /// Returns a mutable borrow of the slot indicated by the location;
     /// if you modify it, call update_board_info() to update the statistics
     /// we keep. You can mutate many cells before the update, though.
-    fn cell_at_mut(&mut self, loc: Loc) -> &mut Cell {
+    fn cell_at_mut(&mut self, loc: Loc) -> &mut Option<Cell> {
         let idx = loc.y * self.width + loc.x;
         &mut self.cells[idx]
     }
@@ -134,9 +134,10 @@ impl Board {
         let mut cell_counts = HashMap::new();
 
         for here in self.locations() {
-            let cell = self[here];
-            let e = cell_counts.entry(cell).or_insert(0);
-            *e += 1;
+            if let Some(cell) = self[here] {
+                let e = cell_counts.entry(cell).or_insert(0);
+                *e += 1;
+            }
         }
 
         self.cell_counts = cell_counts;
@@ -146,7 +147,7 @@ impl Board {
 }
 
 impl Index<Loc> for Board {
-    type Output = Cell;
+    type Output = Option<Cell>;
 
     fn index(&self, index: Loc) -> &Self::Output {
         let idx = index.y * self.width + index.x;
@@ -171,14 +172,13 @@ impl Loc {
     /// it is in the indicated rage; if not it returns None. It can have an x
     /// co-ordinate from 0 to width-1, and y can go from 0 to height-1.
     pub fn offset_within(self, dx: isize, dy: isize, width: usize, height: usize) -> Option<Loc> {
-        if let Some(x) = add(self.x, dx) {
-            if let Some(y) = add(self.y, dy) {
-                if x < width && y < height {
-                    return Some(Loc::new(x, y));
-                }
-            }
+        if let Some(x) = add(self.x, dx)
+            && let Some(y) = add(self.y, dy)
+            && x < width
+            && y < height
+        {
+            return Some(Loc::new(x, y));
         }
-
         return None;
 
         fn add(left: usize, right: isize) -> Option<usize> {
