@@ -1,11 +1,10 @@
-/// A extension to privde take_up_to()
-pub trait IterExt<T> {
+/// An extension to provide take_up_to()
+pub trait IterExt: Iterator + Sized {
     /// This yields each item of the input until one passes the predicate;
     /// it then returns that item, and stops afterwards.
     fn take_up_to<P>(self, pred: P) -> TakeUpTo<Self, P>
     where
-        P: FnMut(&T) -> bool,
-        Self: Sized,
+        P: FnMut(&Self::Item) -> bool,
     {
         TakeUpTo {
             iterator: self,
@@ -15,7 +14,7 @@ pub trait IterExt<T> {
     }
 }
 
-impl<I: Iterator<Item = T>, T> IterExt<T> for I {}
+impl<I: Iterator> IterExt for I {}
 
 /// Holds the state needed for take_up_to.
 pub struct TakeUpTo<I, P> {
@@ -32,12 +31,11 @@ where
     type Item = I::Item;
     fn next(&mut self) -> Option<Self::Item> {
         if self.done {
-            None
-        } else if let Some(item) = self.iterator.next() {
-            self.done = (self.pred)(&item);
-            Some(item)
-        } else {
-            None
+            return None;
         }
+
+        let item = self.iterator.next()?;
+        self.done = (self.pred)(&item);
+        Some(item)
     }
 }
