@@ -15,7 +15,9 @@ pub use movement::{CellChange, Movement};
 #[derive(Debug)]
 pub struct Game {
     board: Board,
-    next_move: Cell,
+    /// Whose turn it is; None once the game is over. This is only decided
+    /// by `Board::next_player`, so whenever it names a player, they can move.
+    next_move: Option<Cell>,
     /// Changes from the current move that have yet to be applied;
     /// empty when no move is being played out.
     pending: VecDeque<CellChange>,
@@ -29,19 +31,25 @@ impl Game {
     pub const AI: Cell = Cell::White;
 
     pub fn new(board: Board) -> Game {
-        let start = Instant::now();
+        // Black moves first: that's who would be next if White had just moved.
+        let next_move = board.next_player(Cell::White);
 
         Game {
             board,
-            next_move: Cell::Black,
+            next_move,
             pending: VecDeque::new(),
-            next_move_time: start,
+            next_move_time: Instant::now(),
         }
     }
 
     /// Provides an immutable reference to the board.
     pub fn board(&self) -> &Board {
         &self.board
+    }
+
+    /// True once neither player can move.
+    pub fn is_over(&self) -> bool {
+        self.next_move.is_none()
     }
 
     /// Advances the game; call this once per frame. It plays out any
@@ -83,31 +91,36 @@ impl Game {
             self.next_move_time += Duration::from_millis(100);
             self.board.apply_change(change);
 
-            if self.pending.is_empty() {
-                // That was the last change; hand the turn over, unless
-                // the other player has no valid moves.
-                let f = self.next_move.flipped();
-                if !self.board.find_valid_moves(f).is_empty() {
-                    self.next_move = f;
-                }
+            // Only decide who moves next once the move is complete; a
+            // half-applied move can leave a board where nobody can move,
+            // and that mustn't end the game.
+            if self.pending.is_empty()
+                && let Some(mover) = self.next_move
+            {
+                self.next_move = self.board.next_player(mover);
             }
         }
 
         // While a move is being played out, it is nobody's turn.
-        self.pending.is_empty().then_some(self.next_move)
+        if self.pending.is_empty() {
+            self.next_move
+        } else {
+            None
+        }
     }
 
     /// Constructs a movement for the current player at the location
-    /// indicated. Returns None if that is not a valid move.
+    /// indicated. Returns None if that is not a valid move, or if the
+    /// game is over.
     fn player_movement(&self, loc: Loc) -> Option<Movement> {
-        Movement::new(&self.board, loc, self.next_move)
+        Movement::new(&self.board, loc, self.next_move?)
     }
 
     /// Picks the AI's preferred movement for the current player.
-    /// Returns None if the current player has no valid moves.
+    /// Returns None if the game is over.
     fn ai_movement(&self) -> Option<Movement> {
         self.board
-            .find_valid_moves(self.next_move)
+            .find_valid_moves(self.next_move?)
             .into_iter()
             .next()
     }

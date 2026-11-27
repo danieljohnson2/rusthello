@@ -64,7 +64,8 @@ impl BoardView {
         }
     }
 
-    pub fn draw(&self, board: &Board, area: Rect) {
+    pub fn draw(&self, game: &Game, area: Rect) {
+        let board = game.board();
         let layout = Layout::new(board, area);
         let square = layout.square();
         let cell_size = layout.cell_size();
@@ -96,7 +97,7 @@ impl BoardView {
             }
         }
 
-        if !board.is_game_over() {
+        if !game.is_over() {
             let candidate_move = Movement::new(board, self.cursor, Game::HUMAN);
             let color = match candidate_move.is_some() {
                 true => VALID,

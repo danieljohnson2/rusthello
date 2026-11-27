@@ -1,4 +1,4 @@
-use crate::game::{Board, Cell};
+use crate::game::{Cell, Game};
 use macroquad::prelude::*;
 use std::cmp::Ordering;
 
@@ -16,8 +16,9 @@ impl ScoreboardView {
         ScoreboardView {}
     }
 
-    pub fn draw(&self, board: &Board, area: Rect) {
-        let game_over = board.is_game_over();
+    pub fn draw(&self, game: &Game, area: Rect) {
+        let board = game.board();
+        let game_over = game.is_over();
         let black_score = board.count_cells(Cell::Black);
         let white_score = board.count_cells(Cell::White);
 

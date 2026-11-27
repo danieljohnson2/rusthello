@@ -54,9 +54,8 @@ async fn main() {
 
         clear_background(BACKGROUND);
 
-        let board = game.board();
-        boardview.draw(board, board_area);
-        scoreboard.draw(board, score_area);
+        boardview.draw(&game, board_area);
+        scoreboard.draw(&game, score_area);
 
         next_frame().await
     }

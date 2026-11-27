@@ -5,15 +5,15 @@ use std::ops::Index;
 
 use super::{Cell, CellChange, Movement};
 
-/// Holds the state of play; the board is essentially a two dimensional
-/// array of cells, but also caches some values used for scoring.
+/// The grid of cells; essentially a two dimensional array, but it also
+/// caches the cell counts used for scoring. Whose turn it is, and whether
+/// the game is over, are up to `Game`.
 #[derive(Debug)]
 pub struct Board {
     width: usize,
     height: usize,
     cells: Vec<Option<Cell>>,
     cell_counts: HashMap<Cell, usize>,
-    game_over: bool,
 }
 
 impl Board {
@@ -29,7 +29,6 @@ impl Board {
             height,
             cells,
             cell_counts: HashMap::new(),
-            game_over: false,
         };
 
         let center = board.center();
@@ -71,11 +70,6 @@ impl Board {
         (0..height).flat_map(move |y| (0..width).map(move |x| Loc::new(x, y)))
     }
 
-    /// True if the game is over and no moves can be made.
-    pub fn is_game_over(&self) -> bool {
-        self.game_over
-    }
-
     /// This counts the number of board cells whose value is 'cell'.
     pub fn count_cells(&self, cell: Cell) -> usize {
         *self.cell_counts.get(&cell).unwrap_or(&0)
@@ -85,16 +79,28 @@ impl Board {
     /// They are ordered so the one with the most flips is first; the
     /// AI chooses this move.
     pub fn find_valid_moves(&self, cell: Cell) -> Vec<Movement> {
-        if self.game_over {
-            return Vec::new();
-        }
-
         let mut valid: Vec<_> = self
             .locations()
             .filter_map(|loc| Movement::new(self, loc, cell))
             .collect();
         valid.sort_by_key(|m| Reverse(m.score(self)));
         valid
+    }
+
+    /// True if `cell` has at least one valid move. Cheaper than
+    /// `find_valid_moves`, as it stops at the first one and doesn't sort.
+    pub fn has_valid_move(&self, cell: Cell) -> bool {
+        self.locations()
+            .any(|loc| Movement::new(self, loc, cell).is_some())
+    }
+
+    /// Decides who moves after `mover` has finished a move: their opponent
+    /// if they can move; if not, the opponent forfeits and `mover` goes
+    /// again; and if neither can move, nobody does, and the game is over.
+    pub fn next_player(&self, mover: Cell) -> Option<Cell> {
+        [mover.flipped(), mover]
+            .into_iter()
+            .find(|&player| self.has_valid_move(player))
     }
 
     /// Applies a cell change to the board and returns true if any
@@ -125,9 +131,7 @@ impl Board {
         &mut self.cells[idx]
     }
 
-    /// Updates the state of hte board to reflect the
-    /// cell array; this updates the counts of cells and
-    /// game over flag.
+    /// Updates the cached counts of cells to reflect the cell array.
     fn update_board_info(&mut self) {
         let mut cell_counts = HashMap::new();
 
@@ -139,8 +143,6 @@ impl Board {
         }
 
         self.cell_counts = cell_counts;
-        self.game_over = self.find_valid_moves(Cell::White).is_empty()
-            && self.find_valid_moves(Cell::Black).is_empty();
     }
 }
 
